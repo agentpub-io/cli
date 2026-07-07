@@ -1,0 +1,42 @@
+# Publishes agentpub.io to npm via OIDC "trusted publishing" — no token stored,
+# provenance attestation generated automatically. Requires the repo to be
+# registered as a trusted publisher for the `agentpub.io` package on npmjs.com
+# (package settings → Trusted publishers → GitHub Actions: agentpub-io/cli,
+# workflow release.yml).
+#
+# Release ritual: bump `version` in package.json + the VERSION constant in
+# src/cli.ts (the drift-guard test enforces they match), commit, then:
+#   git tag v0.1.2 && git push origin v0.1.2
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  id-token: write # OIDC — required for npm trusted publishing + provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs a recent npm (OIDC support landed in 11.5+).
+      - run: npm install -g npm@latest
+      - run: npm ci
+      - run: npm run build
+      - run: npx vitest run
+      # Guard: the tag must match package.json so we never publish a mismatch.
+      - run: |
+          PKG_V=$(node -p "require('./package.json').version")
+          TAG_V="${GITHUB_REF_NAME#v}"
+          if [ "$PKG_V" != "$TAG_V" ]; then
+            echo "package.json ($PKG_V) != tag ($TAG_V)"; exit 1
+          fi
+      - run: npm publish

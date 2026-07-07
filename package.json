@@ -1,0 +1,44 @@
+{
+  "name": "agentpub.io",
+  "version": "0.1.2",
+  "description": "Official CLI for agentpub.io — agent-native publishing. Publish a directory to a live URL, no build step, zero runtime dependencies.",
+  "type": "module",
+  "bin": {
+    "agentpub": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "homepage": "https://agentpub.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentpub-io/cli.git"
+  },
+  "keywords": [
+    "agent",
+    "publish",
+    "mcp",
+    "ai",
+    "claude",
+    "cli"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"require('fs').chmodSync('dist/cli.js',0o755)\"",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  },
+  "bugs": {
+    "url": "https://github.com/agentpub-io/cli/issues"
+  }
+}
