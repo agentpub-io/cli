@@ -28,7 +28,7 @@ jobs:
           node-version: 24
           registry-url: "https://registry.npmjs.org"
       # Trusted publishing needs a recent npm (OIDC support landed in 11.5+).
-      - run: npm install -g npm@latest
+      - run: npm install -g npm@11.5.2
       - run: npm ci
       - run: npm run build
       - run: npx vitest run
