@@ -39,7 +39,10 @@ export type CommandResult =
     }
   | { kind: "list"; sites: SiteRow[] }
   | { kind: "open"; slug: string; url: string }
-  | { kind: "mcp"; base: string };
+  | { kind: "mcp"; base: string }
+  | { kind: "reviewAdd"; key: string }
+  | { kind: "reviewPull"; json: false; text: string }
+  | { kind: "reviewPull"; json: true; payload: unknown };
 
 const json = (obj: unknown): string => JSON.stringify(obj);
 const none: string[] = [];
@@ -58,6 +61,10 @@ export function renderResult(r: CommandResult, mode: OutputMode): Emission {
       return renderOpen(r, mode);
     case "mcp":
       return renderMcp(r, mode);
+    case "reviewAdd":
+      return renderReviewAdd(r, mode);
+    case "reviewPull":
+      return renderReviewPull(r);
   }
 }
 
@@ -176,6 +183,31 @@ function renderMcp(
     };
   if (mode === "quiet") return { stdout: [mcpEndpoint(r.base)], stderr: none };
   return { stdout: [mcpConfigJson(r.base)], stderr: none };
+}
+
+function reviewSnippet(key: string): string {
+  return `<script src="https://unpkg.com/agentpub-comments" data-key="${key}"></script>`;
+}
+
+function renderReviewAdd(
+  r: Extract<CommandResult, { kind: "reviewAdd" }>,
+  mode: OutputMode,
+): Emission {
+  const snippet = reviewSnippet(r.key);
+  const note = "Add before </body> in your page";
+  if (mode === "json")
+    return {
+      stdout: [json({ ok: true, key: r.key, snippet, note })],
+      stderr: none,
+    };
+  return { stdout: [snippet, note], stderr: none };
+}
+
+function renderReviewPull(
+  r: Extract<CommandResult, { kind: "reviewPull" }>,
+): Emission {
+  if (r.json) return { stdout: [json(r.payload)], stderr: none };
+  return { stdout: [r.text], stderr: none };
 }
 
 type ErrorShape = {

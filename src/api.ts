@@ -34,6 +34,12 @@ export class ApiError extends Error {
   }
 }
 
+type ApiOptions = {
+  body?: unknown;
+  apiKey?: string;
+  headers?: Record<string, string>;
+};
+
 function hintForStatus(
   status: number,
   code: string,
@@ -64,11 +70,9 @@ export async function apiJson(
   base: string,
   method: string,
   path: string,
-  opts: { body?: unknown; apiKey?: string } = {},
+  opts: ApiOptions = {},
 ): Promise<unknown> {
-  const headers: Record<string, string> = {};
-  if (opts.body !== undefined) headers["content-type"] = "application/json";
-  if (opts.apiKey) headers["authorization"] = `Bearer ${opts.apiKey}`;
+  const headers = requestHeaders(opts);
 
   const res = await fetchImpl(`${base}${path}`, {
     method,
@@ -77,29 +81,55 @@ export async function apiJson(
   });
 
   const raw = await res.text();
-  const parsed = raw ? safeParse(raw) : undefined;
+  if (!res.ok) throw apiErrorFromResponse(res, raw);
+  return raw ? safeParse(raw) : undefined;
+}
 
-  if (!res.ok) {
-    const env = (parsed ?? {}) as {
-      code?: string;
-      error?: string;
-      message?: string;
-    };
-    const code = env.code ?? env.error ?? `http_${res.status}`;
-    const message = env.message ?? `request failed (HTTP ${res.status})`;
-    const retryAfter =
-      res.status === 429
-        ? parseRetryAfter(res.headers.get("retry-after"))
-        : undefined;
-    throw new ApiError(
-      message,
-      code,
-      res.status,
-      hintForStatus(res.status, code, retryAfter),
-      retryAfter,
-    );
-  }
-  return parsed;
+export async function apiText(
+  fetchImpl: FetchLike,
+  base: string,
+  method: string,
+  path: string,
+  opts: ApiOptions = {},
+): Promise<string> {
+  const res = await fetchImpl(`${base}${path}`, {
+    method,
+    headers: requestHeaders(opts),
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+  });
+
+  const raw = await res.text();
+  if (!res.ok) throw apiErrorFromResponse(res, raw);
+  return raw;
+}
+
+function requestHeaders(opts: ApiOptions): Record<string, string> {
+  const headers: Record<string, string> = { ...(opts.headers ?? {}) };
+  if (opts.body !== undefined) headers["content-type"] = "application/json";
+  if (opts.apiKey) headers["authorization"] = `Bearer ${opts.apiKey}`;
+  return headers;
+}
+
+function apiErrorFromResponse(res: FetchResponse, raw: string): ApiError {
+  const parsed = raw ? safeParse(raw) : undefined;
+  const env = (parsed ?? {}) as {
+    code?: string;
+    error?: string;
+    message?: string;
+  };
+  const code = env.code ?? env.error ?? `http_${res.status}`;
+  const message = env.message ?? `request failed (HTTP ${res.status})`;
+  const retryAfter =
+    res.status === 429
+      ? parseRetryAfter(res.headers.get("retry-after"))
+      : undefined;
+  return new ApiError(
+    message,
+    code,
+    res.status,
+    hintForStatus(res.status, code, retryAfter),
+    retryAfter,
+  );
 }
 
 function safeParse(raw: string): unknown {

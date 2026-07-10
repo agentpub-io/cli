@@ -19,10 +19,11 @@ import {
 } from "./output.js";
 import { pollForKey, pollInputFor, startPairing } from "./pairing.js";
 import { readSiteFiles, runPublish } from "./publish.js";
+import { reviewAdd, reviewPull } from "./review.js";
 import { listSites, resolveSiteUrl } from "./sites.js";
 
 // Kept in sync with package.json by cli.spec.ts's version-drift guard.
-const VERSION = "0.1.2";
+const VERSION = "0.1.3";
 
 const out = (line = ""): void => void process.stdout.write(line + "\n");
 const err = (line = ""): void => void process.stderr.write(line + "\n");
@@ -38,6 +39,11 @@ Usage:
       --description <text>       Set the artifact description
   agentpub list                  List your owned sites (slug, title, url)
   agentpub open <slug>           Print (and try to open) a site's live URL
+  agentpub review add            Create a portable review project and print the drop-in snippet
+      --label <text>             Label for the reviewed page (default: current directory name)
+      --origin <url>             Optional URL shown in pulled review prompts
+  agentpub review pull           Pull saved review feedback as an agent prompt
+      --project <key>            Project key when more than one is saved
   agentpub mcp                   Print the MCP config for the hosted server
   agentpub --help                Show this help
   agentpub --version             Show the version
@@ -112,6 +118,8 @@ async function dispatch(
       return cmdList(base, env);
     case "open":
       return cmdOpen(base, env, positionals[0], mode);
+    case "review":
+      return cmdReview(base, env, positionals, flags);
     case "mcp":
       return { kind: "mcp", base };
     default:
@@ -122,6 +130,30 @@ async function dispatch(
         "run `agentpub --help` for usage",
       );
   }
+}
+
+async function cmdReview(
+  base: string,
+  env: Record<string, string | undefined>,
+  positionals: string[],
+  flags: Record<string, string | boolean>,
+): Promise<CommandResult> {
+  const subcommand = positionals[0];
+  const args = reviewArgsFromParsed(positionals.slice(1), flags);
+  if (subcommand === "add") {
+    return reviewAdd(args, { fetchImpl: fetch, base, env });
+  }
+  if (subcommand === "pull") {
+    return reviewPull(args, { fetchImpl: fetch, base, env });
+  }
+  throw new CliError(
+    subcommand
+      ? `unknown review command: ${subcommand}`
+      : "missing review command",
+    "usage",
+    EXIT.USAGE,
+    "usage: agentpub review <add|pull>",
+  );
 }
 
 async function cmdLogin(
@@ -256,6 +288,34 @@ function tryOpen(url: string): void {
 
 function strFlag(v: string | boolean | undefined): string | undefined {
   return typeof v === "string" && v.length > 0 ? v : undefined;
+}
+
+function reviewArgsFromParsed(
+  positionals: string[],
+  flags: Record<string, string | boolean>,
+): string[] {
+  const args = [...positionals];
+  for (const key of Object.keys(flags)) {
+    if (
+      ["json", "quiet", "no-input", "label", "origin", "project"].includes(key)
+    ) {
+      continue;
+    }
+    throw new CliError(
+      `unknown flag: --${key}`,
+      "usage",
+      EXIT.USAGE,
+      "usage: agentpub review <add|pull>",
+    );
+  }
+  for (const key of ["label", "origin", "project"]) {
+    if (!Object.prototype.hasOwnProperty.call(flags, key)) continue;
+    args.push(`--${key}`);
+    const value = flags[key];
+    if (typeof value === "string" && value.length > 0) args.push(value);
+  }
+  if (flags.json) args.push("--json");
+  return args;
 }
 
 main()

@@ -5,7 +5,14 @@ export type ParsedArgs = {
 };
 
 // Flags that take a value (e.g. `--name foo`); everything else is boolean.
-const VALUE_FLAGS = new Set(["name", "title", "description"]);
+const VALUE_FLAGS = new Set([
+  "name",
+  "title",
+  "description",
+  "label",
+  "origin",
+  "project",
+]);
 
 // Parse argv (already sliced past `node script`). Supports:
 //   agentpub <command> [positionals] [--flag] [--flag value]

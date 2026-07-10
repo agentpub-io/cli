@@ -6,6 +6,7 @@ declare const process: {
   argv: string[];
   env: Record<string, string | undefined>;
   platform: string;
+  cwd(): string;
   exit(code?: number): never;
   stdout: { write(chunk: string): boolean; isTTY?: boolean };
   stderr: { write(chunk: string): boolean; isTTY?: boolean };
@@ -64,6 +65,7 @@ declare module "node:fs" {
 }
 
 declare module "node:path" {
+  export function basename(path: string): string;
   export function join(...parts: string[]): string;
   export function relative(from: string, to: string): string;
   export const sep: string;

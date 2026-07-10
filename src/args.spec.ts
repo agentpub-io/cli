@@ -54,4 +54,25 @@ describe("parseArgs", () => {
     const result = parseArgs(["publish", "dir", "--name", "--title", "T"]);
     expect(result.flags).toEqual({ name: "", title: "T" });
   });
+
+  test("captures review value flags with their values", () => {
+    expect(
+      parseArgs([
+        "review",
+        "add",
+        "--label",
+        "Landing",
+        "--origin",
+        "https://acme.test",
+      ]),
+    ).toEqual({
+      command: "review",
+      positionals: ["add"],
+      flags: { label: "Landing", origin: "https://acme.test" },
+    });
+
+    expect(parseArgs(["review", "pull", "--project", "swift-x"]).flags).toEqual(
+      { project: "swift-x" },
+    );
+  });
 });

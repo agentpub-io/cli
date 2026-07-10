@@ -13,7 +13,12 @@ import { homedir } from "node:os";
 // string and so callers must go through resolveApiKey / writeApiKey.
 export type ApiKey = string & { readonly __brand: "ApiKey" };
 
-export type ConfigStore = { apiKey?: string };
+export type ReviewProjectConfig = { key: string; ownerToken: string };
+
+export type ConfigStore = {
+  apiKey?: string;
+  reviewProjects?: Record<string, ReviewProjectConfig>;
+};
 
 const CONFIG_MODE = 0o600;
 
@@ -36,26 +41,68 @@ export function readConfig(path: string): ConfigStore {
   }
 }
 
-// Persist the key at 0600. Written atomically enough for a single-user CLI:
-// the containing dir is created if missing and the file mode is tightened.
-export function writeApiKey(
-  key: string,
+export function writeConfig(
+  store: ConfigStore,
   path: string = defaultConfigPath(),
 ): void {
   const dir =
     path.slice(0, Math.max(path.lastIndexOf("/"), 0)) || defaultConfigDir();
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const store: ConfigStore = { ...readConfig(path), apiKey: key };
   writeFileSync(path, JSON.stringify(store, null, 2) + "\n", {
     mode: CONFIG_MODE,
   });
   chmodSync(path, CONFIG_MODE);
 }
 
+// Persist the key at 0600. Written atomically enough for a single-user CLI:
+// the containing dir is created if missing and the file mode is tightened.
+export function writeApiKey(
+  key: string,
+  path: string = defaultConfigPath(),
+): void {
+  writeConfig({ ...readConfig(path), apiKey: key }, path);
+}
+
 export function clearApiKey(path: string = defaultConfigPath()): boolean {
   if (!existsSync(path)) return false;
   rmSync(path, { force: true });
   return true;
+}
+
+export function readReviewProjects(
+  path: string = defaultConfigPath(),
+): Record<string, ReviewProjectConfig> {
+  const raw = readConfig(path).reviewProjects;
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, ReviewProjectConfig> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!value || typeof value !== "object") continue;
+    const project = value as Partial<ReviewProjectConfig>;
+    if (typeof project.ownerToken !== "string" || project.ownerToken === "")
+      continue;
+    out[key] = {
+      key: typeof project.key === "string" && project.key ? project.key : key,
+      ownerToken: project.ownerToken,
+    };
+  }
+  return out;
+}
+
+export function writeReviewProject(
+  project: ReviewProjectConfig,
+  path: string = defaultConfigPath(),
+): void {
+  const store = readConfig(path);
+  writeConfig(
+    {
+      ...store,
+      reviewProjects: {
+        ...readReviewProjects(path),
+        [project.key]: project,
+      },
+    },
+    path,
+  );
 }
 
 // Resolve the effective key: AGENTPUB_API_KEY env var wins, then the stored
